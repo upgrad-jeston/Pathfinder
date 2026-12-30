@@ -1,0 +1,21 @@
+/* Tailwind utilities load first; pathfinders.css (imported by PathfindersApp) layers its
+   scoped .pf-* system on top, exactly as in the LMS. */
+@import "tailwindcss";
+
+/* Utility the chat/thread panels rely on - defined outside pathfinders.css in the LMS. */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+}

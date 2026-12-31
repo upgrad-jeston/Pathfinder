@@ -8,18 +8,16 @@ const PathfindersContext = createContext(null);
 const emptyFilters = { search: "", campus: "", homeState: "", language: "", interest: "" };
 
 const initialState = {
-  family: null, // set by mock OTP sign-in later; null = not signed in
   filters: emptyFilters,
   drawerOpen: false,
   activeSeniorId: null, // senior detail / booking modal
+  chatSeniorId: null, // whose chat is open in the side panel
   sessions: initialSessions,
   chats: {}, // seniorId -> [{ id, from: 'family'|'senior'|'system', text }]
 };
 
 function reducer(state, action) {
   switch (action.type) {
-    case "SIGN_IN":
-      return { ...state, family: action.family };
     case "SET_FILTER":
       return { ...state, filters: { ...state.filters, [action.key]: action.value } };
     case "RESET_FILTERS":
@@ -32,11 +30,13 @@ function reducer(state, action) {
       return { ...state, activeSeniorId: action.seniorId };
     case "CLOSE_SENIOR":
       return { ...state, activeSeniorId: null };
+    case "SET_CHAT":
+      return { ...state, chatSeniorId: action.seniorId };
     case "BOOK_SLOT": {
       const session = {
         id: `s${Date.now()}`,
         seniorId: action.seniorId,
-        when: action.when,
+        at: action.at,
         topic: action.topic || "Open chat",
         status: "confirmed",
       };
@@ -56,7 +56,7 @@ function reducer(state, action) {
   }
 }
 
-function matchesFilters(senior, f) {
+export function matchesFilters(senior, f) {
   if (f.campus && senior.campus !== f.campus) return false;
   if (f.homeState && senior.homeState !== f.homeState) return false;
   if (f.language && !senior.languages.includes(f.language)) return false;
@@ -87,8 +87,9 @@ export function PathfindersProvider({ children }) {
       closeDrawer: () => dispatch({ type: "CLOSE_DRAWER" }),
       openSenior: (seniorId) => dispatch({ type: "OPEN_SENIOR", seniorId }),
       closeSenior: () => dispatch({ type: "CLOSE_SENIOR" }),
+      openChat: (seniorId) => dispatch({ type: "SET_CHAT", seniorId }),
+      closeChat: () => dispatch({ type: "SET_CHAT", seniorId: null }),
       bookSlot: (payload) => dispatch({ type: "BOOK_SLOT", ...payload }),
-      signIn: (family) => dispatch({ type: "SIGN_IN", family }),
       addMessage: (seniorId, message) => dispatch({ type: "ADD_MESSAGE", seniorId, message }),
     };
   }, [state]);

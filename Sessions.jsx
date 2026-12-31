@@ -1,133 +1,97 @@
-// SOT Pathfinders - "Your sessions": upcoming and past calls with a senior, plus the
-// AI-Guardian-screened chat below. Frontend-only prototype.
+// SOT Pathfinders - "My calls": the next call as one red card, then other upcoming and past
+// calls. Chat opens in the side panel (ChatPanel.jsx). Frontend-only prototype.
 import { useState } from "react";
-import { Video, RotateCcw, CalendarCheck, Search, Clock, Users } from "lucide-react";
+import { ArrowRight, Clock, MessageCircle, RotateCcw, Video } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { usePathfinders } from "./state.jsx";
-import { campusLabel } from "./data.js";
-import { Avatar, Button, PageHeader } from "./ui.jsx";
+import { formatDate, formatDay, formatTime } from "./slots.js";
+import { Button } from "./ui.jsx";
+import { Avatar, Figure } from "./Portrait.jsx";
 import { Reveal } from "./motion/reveal.jsx";
-import ChatPanel from "./ChatPanel.jsx";
-import BookingModal from "./BookingModal.jsx";
 
-function SessionCard({ session, senior, onRebook }) {
+const JoinNote = () => <p className="pf-join-note" role="status"><Clock size={18} /> Your join link appears here 5 minutes before the call.</p>;
+
+function NextCall({ session, senior }) {
+  const { openChat } = usePathfinders();
   const [joining, setJoining] = useState(false);
-  const isDone = session.status === "done";
-  const online = senior.openSlots >= 20;
   return (
-    <div data-reveal className="pf-card flex flex-col p-6">
-      <div className="flex items-start gap-3">
-        <Avatar name={senior.firstName} hue={senior.avatarHue} size={48} ring online={!isDone && online} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="truncate text-[1.05rem] font-bold" style={{ color: "var(--pf-ink)" }}>{senior.firstName}</h3>
-            <span
-              className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-              style={isDone ? { background: "var(--pf-bg-2)", color: "var(--pf-muted)" } : { background: "var(--pf-red-50)", color: "var(--pf-red-700)" }}
-            >
-              {isDone ? "Completed" : "Confirmed"}
-            </span>
-          </div>
-          <p className="mt-0.5 truncate text-xs" style={{ color: "var(--pf-muted)" }}>
-            {campusLabel(senior.campus)} · from {senior.homeState}
-          </p>
-        </div>
+    <article className="pf-next" data-reveal>
+      <span className="pf-next-face" aria-hidden="true"><Figure id={senior.id} box="30 32 240 240" photo /></span>
+      <div className="pf-next-who">
+        <p>Your next call</p>
+        <h2>{senior.firstName}</h2>
+        <p>{session.topic}</p>
       </div>
-
-      <p className="mt-4 flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--pf-ink)" }}>
-        <CalendarCheck size={16} style={{ color: "var(--pf-red)" }} /> {session.when}
-      </p>
-      <p className="mt-1.5 text-sm" style={{ color: "var(--pf-ink-2)" }}>"{session.topic}"</p>
-
-      <div className="mt-auto pt-5">
-        <div className="border-t pt-4" style={{ borderColor: "var(--pf-line)" }}>
-          {isDone ? (
-            <Button variant="outline" size="sm" onClick={() => onRebook(senior.id)}>
-              <RotateCcw size={15} /> Book again
-            </Button>
-          ) : joining ? (
-            <p className="flex items-center gap-2 text-sm" style={{ color: "var(--pf-ink-2)" }}>
-              <Clock size={15} style={{ color: "var(--pf-red)", flexShrink: 0 }} /> A one-time join link appears here 5 minutes before your slot.
-            </p>
-          ) : (
-            <div className="flex items-center justify-between gap-2">
-              <Button variant="primary" size="sm" onClick={() => setJoining(true)}>
-                <Video size={15} /> Join call
-              </Button>
-              <span className="inline-flex items-center gap-1 text-xs" style={{ color: "var(--pf-muted)" }}>
-                <Users size={13} /> Parents can join
-              </span>
-            </div>
-          )}
-        </div>
+      <div className="pf-next-when">
+        <p>{formatDay(session.at)}</p>
+        <strong>{formatTime(session.at)}</strong>
+        <p>30 minutes, parents can join</p>
       </div>
-    </div>
+      <div className="pf-next-act">
+        {joining ? <JoinNote /> : <Button size="lg" variant="white" onClick={() => setJoining(true)}><Video size={19} /> Join call</Button>}
+        <Button size="lg" variant="clear" onClick={() => openChat(senior.id)}><MessageCircle size={19} /> Message</Button>
+      </div>
+    </article>
   );
 }
 
-function SessionGroup({ title, note, sessions, seniorById, onRebook }) {
-  if (sessions.length === 0) return null;
+function CallRow({ session, senior }) {
+  const { openChat, openSenior } = usePathfinders();
+  const [joining, setJoining] = useState(false);
+  const upcoming = session.status === "confirmed";
   return (
-    <div className="mb-10">
-      <div className="mb-4 flex items-baseline gap-2">
-        <h2 className="pf-display text-xl" style={{ color: "var(--pf-ink)" }}>{title}</h2>
-        <span className="text-sm" style={{ color: "var(--pf-muted)" }}>{note}</span>
-      </div>
-      <Reveal className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {sessions.map((s) => {
-          const senior = seniorById(s.seniorId);
-          if (!senior) return null;
-          return <SessionCard key={s.id} session={s} senior={senior} onRebook={onRebook} />;
-        })}
-      </Reveal>
-    </div>
+    <li>
+      <Avatar id={senior.id} size={60} photo />
+      <span className="pf-call-who">
+        <strong>{senior.firstName}</strong>
+        <small>{upcoming ? `${formatDay(session.at)}, ${formatTime(session.at)}` : formatDate(session.at)}</small>
+      </span>
+      <span className="pf-call-topic">{session.topic}</span>
+      <Button variant="outline" onClick={() => openChat(senior.id)} aria-label={`Message ${senior.firstName}`}><MessageCircle size={18} /></Button>
+      {upcoming
+        ? <Button onClick={() => setJoining(true)} disabled={joining}><Video size={18} /> Join</Button>
+        : <Button variant="outline" onClick={() => openSenior(senior.id)}><RotateCcw size={17} /> Rebook</Button>}
+      {joining && <JoinNote />}
+    </li>
   );
 }
 
 export default function Sessions() {
-  const { sessions, seniors, activeSenior, openSenior } = usePathfinders();
+  const { sessions, seniors } = usePathfinders();
   const navigate = useNavigate();
+  const browse = () => navigate("/pathfinders/discover");
   const seniorById = (id) => seniors.find((s) => s.id === id);
 
-  const upcoming = sessions.filter((s) => s.status === "confirmed");
-  const past = sessions.filter((s) => s.status !== "confirmed");
+  const known = sessions.filter((s) => seniorById(s.seniorId));
+  const upcoming = known.filter((s) => s.status === "confirmed").sort((a, b) => a.at - b.at);
+  const past = known.filter((s) => s.status !== "confirmed").sort((a, b) => b.at - a.at);
+  const [next, ...later] = upcoming;
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Your sessions"
-        title={<>Your calls, all in <span className="pf-serif" style={{ color: "var(--pf-red)" }}>one place.</span></>}
-      >
-        <p className="max-w-xl text-sm sm:text-base" style={{ color: "var(--pf-ink-2)" }}>
-          Join your next call, revisit a past one, or rebook a senior you clicked with. Every call is 30 minutes and AI-Guardian screened.
-        </p>
-      </PageHeader>
+    <div className="pf-wrap pf-sessions">
+      <header className="pf-pagehead pf-pagehead--row">
+        <h1>My calls</h1>
+        <Button variant="outline" onClick={browse}>Book a call <ArrowRight size={18} /></Button>
+      </header>
 
-      <div className="mx-auto max-w-6xl px-5 py-7">
-        {sessions.length === 0 ? (
-          <div className="pf-card flex flex-col items-center gap-3 px-6 py-16 text-center">
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-full" style={{ background: "var(--pf-red-50)", color: "var(--pf-red)" }}>
-              <CalendarCheck size={22} />
-            </span>
-            <h3 className="font-bold" style={{ color: "var(--pf-ink)" }}>No sessions yet</h3>
-            <p className="max-w-sm text-sm" style={{ color: "var(--pf-muted)" }}>
-              Find a senior who was in your shoes and book a 30-minute call.
-            </p>
-            <Button variant="primary" onClick={() => navigate("/pathfinders/discover")}>
-              <Search size={16} /> Browse seniors
-            </Button>
-          </div>
+      <Reveal>
+        {next ? (
+          <NextCall key={next.id} session={next} senior={seniorById(next.seniorId)} />
         ) : (
-          <>
-            <SessionGroup title="Upcoming" note={`${upcoming.length} confirmed`} sessions={upcoming} seniorById={seniorById} onRebook={openSenior} />
-            <SessionGroup title="Past" note={`${past.length} completed`} sessions={past} seniorById={seniorById} onRebook={openSenior} />
-          </>
+          <div className="pf-empty" data-reveal>
+            <h2>No calls coming up</h2>
+            <p>Find a senior who was in your shoes and book a 30-minute call.</p>
+            <Button onClick={browse}>Browse seniors</Button>
+          </div>
         )}
+      </Reveal>
 
-        <ChatPanel />
-      </div>
-
-      {activeSenior && <BookingModal />}
+      {[["Also coming up", later], ["Past calls", past]].map(([title, calls]) => calls.length > 0 && (
+        <section key={title} className="pf-calls">
+          <h2>{title}</h2>
+          <ul>{calls.map((s) => <CallRow key={s.id} session={s} senior={seniorById(s.seniorId)} />)}</ul>
+        </section>
+      ))}
     </div>
   );
 }

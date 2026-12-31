@@ -1,10 +1,13 @@
-// SOT Pathfinders - "Ask your senior" chat (frontend-only prototype). Every outgoing
+// SOT Pathfinders - chat with a senior, in a panel that opens from the side so it never sits in
+// the way of page scrolling (frontend-only prototype). Every outgoing
 // message passes the simulated AI Guardian; contact details are hidden, never delivered.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Send, ShieldCheck, ShieldAlert } from "lucide-react";
+import { Send, ShieldCheck, ShieldAlert, X } from "lucide-react";
 import { usePathfinders } from "./state.jsx";
-import { screenMessage, greetingFor, campusLabel } from "./data.js";
-import { Avatar } from "./ui.jsx";
+import { useDialog } from "./motion/use-dialog.js";
+import { screenMessage, greetingFor, isOnline } from "./data.js";
+import { Button } from "./ui.jsx";
+import { Avatar } from "./Portrait.jsx";
 
 // Canned senior replies - rotated so the demo thread feels alive without a backend.
 const REPLIES = [
@@ -17,45 +20,25 @@ const REPLIES = [
 
 const REPLY_DELAY_MS = 1100;
 
-function Bubble({ from, senior, children }) {
-  const isFamily = from === "family";
-  return (
-    <div className={`flex items-end gap-2 ${isFamily ? "flex-row-reverse" : ""}`}>
-      {!isFamily && <Avatar name={senior.firstName} hue={senior.avatarHue} size={28} />}
-      <div
-        className="max-w-[78%] rounded-2xl px-3.5 py-2 text-sm"
-        style={
-          isFamily
-            ? { background: "var(--pf-red)", color: "#fff", borderBottomRightRadius: 6 }
-            : { background: "var(--pf-surface)", color: "var(--pf-ink)", border: "1px solid var(--pf-line)", borderBottomLeftRadius: 6 }
-        }
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
 export default function ChatPanel() {
-  const { seniors, sessions, chats, addMessage } = usePathfinders();
+  const { seniors, sessions, chats, addMessage, chatSeniorId: activeId, openChat, closeChat } = usePathfinders();
+  const ref = useDialog(closeChat);
 
-  // People you can message: whoever you have a session with, else a few seniors.
+  // People you can message: whoever you have a call with, then seniors who are online.
   const chatable = useMemo(() => {
-    const ids = [...new Set(sessions.map((s) => s.seniorId))];
-    const fromSessions = ids.map((id) => seniors.find((s) => s.id === id)).filter(Boolean);
-    return fromSessions.length ? fromSessions : seniors.slice(0, 3);
+    const ids = new Set([...sessions.map((s) => s.seniorId), ...seniors.filter(isOnline).map((s) => s.id)]);
+    return [...ids].map((id) => seniors.find((s) => s.id === id)).filter(Boolean);
   }, [sessions, seniors]);
 
-  const [activeId, setActiveId] = useState(() => chatable[0]?.id ?? seniors[0].id);
-  const senior = seniors.find((s) => s.id === activeId) ?? chatable[0];
+  const senior = seniors.find((s) => s.id === activeId);
   const thread = chats[activeId] ?? [];
   const [draft, setDraft] = useState("");
-  const [typing, setTyping] = useState(false);
-  const endRef = useRef(null);
+  const [typingId, setTypingId] = useState(null);
+  const threadRef = useRef(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [thread.length, activeId, typing]);
+    threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: "smooth" });
+  }, [thread.length, activeId, typingId]);
 
   const send = () => {
     const text = draft.trim();
@@ -75,9 +58,9 @@ export default function ChatPanel() {
     addMessage(activeId, { id: `m${Date.now()}`, from: "family", text });
     setDraft("");
     const reply = REPLIES[thread.length % REPLIES.length];
-    setTyping(true);
+    setTypingId(activeId);
     setTimeout(() => {
-      setTyping(false);
+      setTypingId(null);
       addMessage(activeId, { id: `m${Date.now()}-r`, from: "senior", text: reply });
     }, REPLY_DELAY_MS);
   };
@@ -91,84 +74,38 @@ export default function ChatPanel() {
 
   if (!senior) return null;
 
+  const isTyping = typingId === activeId;
   return (
-    <section className="pf-card mt-12 overflow-hidden">
-      <div className="flex items-center justify-between gap-3 border-b p-4" style={{ borderColor: "var(--pf-line)" }}>
-        <div>
-          <h2 className="font-bold" style={{ color: "var(--pf-ink)" }}>Ask your senior</h2>
-          <p className="text-xs" style={{ color: "var(--pf-muted)" }}>Messages are private and stay on the platform.</p>
+    <div className="pf-overlay pf-overlay--talk">
+      <div className="pf-scrim" onClick={closeChat} />
+      <div ref={ref} tabIndex={-1} className="pf-chat" role="dialog" aria-modal="true" aria-label={`Chat with ${senior.firstName}`} data-lenis-prevent>
+        <div className="pf-chat-top">
+          <Avatar id={senior.id} size={48} online={isOnline(senior)} photo />
+          <span><strong>{senior.firstName}</strong><small>From {senior.homeState}</small></span>
+          <button className="pf-close" onClick={closeChat} aria-label="Close"><X size={20} /></button>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold" style={{ background: "var(--pf-red-50)", color: "var(--pf-red-700)" }}>
-          <ShieldCheck size={14} /> AI Guardian on
-        </span>
-      </div>
-
-      {/* Senior switcher */}
-      <div className="flex gap-2 overflow-x-auto border-b px-4 py-3 hide-scrollbar" style={{ borderColor: "var(--pf-line)" }}>
-        {chatable.map((s) => {
-          const isActive = s.id === activeId;
-          const online = s.openSlots >= 20;
-          return (
-            <button
-              key={s.id}
-              onClick={() => setActiveId(s.id)}
-              className="flex shrink-0 items-center gap-2 rounded-full border px-2 py-1 pr-3 text-sm font-medium transition"
-              style={{
-                borderColor: isActive ? "var(--pf-red)" : "var(--pf-line-2)",
-                background: isActive ? "var(--pf-red-50)" : "var(--pf-surface)",
-                color: isActive ? "var(--pf-red-700)" : "var(--pf-ink-2)",
-              }}
-              aria-pressed={isActive}
-            >
-              <Avatar name={s.firstName} hue={s.avatarHue} size={24} online={online} />
-              {s.firstName}
+        <div className="pf-chat-people hide-scrollbar" role="group" aria-label="Choose a senior">
+          {chatable.map((s) => (
+            <button key={s.id} onClick={() => { openChat(s.id); setDraft(""); }} aria-pressed={s.id === activeId}>
+              <Avatar id={s.id} size={46} photo />{s.firstName}
             </button>
-          );
-        })}
+          ))}
+        </div>
+        <div className="pf-thread" ref={threadRef} role="log">
+          <p className="them">{greetingFor(senior.firstName)}</p>
+          {thread.map((m) =>
+            m.from === "system"
+              ? <p key={m.id} className="alert"><ShieldAlert size={17} />{m.text}</p>
+              : <p key={m.id} className={m.from === "family" ? "me" : "them"}>{m.text}</p>,
+          )}
+          {isTyping && <p className="them pf-typing" aria-label={`${senior.firstName} is typing`}><i /><i /><i /></p>}
+        </div>
+        <div className="pf-composer">
+          <textarea rows={1} enterKeyHint="send" placeholder={`Message ${senior.firstName}`} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} aria-label={`Message ${senior.firstName}`} />
+          <Button onClick={send} disabled={!draft.trim()} aria-label="Send"><Send size={19} /></Button>
+          <small><ShieldCheck size={15} /> Private, and screened by AI Guardian</small>
+        </div>
       </div>
-
-      {/* Thread */}
-      <div className="flex h-80 flex-col gap-3 overflow-y-auto p-4 hide-scrollbar" style={{ background: "var(--pf-bg)" }}>
-        <p className="text-center text-xs" style={{ color: "var(--pf-muted)" }}>
-          {campusLabel(senior.campus)} · {senior.year} · from {senior.homeState}
-        </p>
-        <Bubble from="senior" senior={senior}>{greetingFor(senior.firstName)}</Bubble>
-        {thread.map((m) =>
-          m.from === "system" ? (
-            <div key={m.id} className="mx-auto flex max-w-sm items-start gap-2 rounded-xl px-3 py-2 text-xs" style={{ background: "#fff7ed", color: "#9a3412", border: "1px solid #fed7aa" }}>
-              <ShieldAlert size={14} className="mt-0.5 shrink-0" />
-              <span>{m.text}</span>
-            </div>
-          ) : (
-            <Bubble key={m.id} from={m.from} senior={senior}>{m.text}</Bubble>
-          ),
-        )}
-        {typing && (
-          <div className="flex items-end gap-2">
-            <Avatar name={senior.firstName} hue={senior.avatarHue} size={28} />
-            <div className="rounded-2xl px-3.5 py-2.5" style={{ background: "var(--pf-surface)", border: "1px solid var(--pf-line)", borderBottomLeftRadius: 6 }}>
-              <span className="pf-typing" aria-label={`${senior.firstName} is typing`}><span /><span /><span /></span>
-            </div>
-          </div>
-        )}
-        <div ref={endRef} />
-      </div>
-
-      {/* Composer */}
-      <div className="flex items-end gap-2 border-t p-3" style={{ borderColor: "var(--pf-line)" }}>
-        <textarea
-          rows={1}
-          className="pf-input resize-none"
-          placeholder={`Message ${senior.firstName}…`}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-          aria-label={`Message ${senior.firstName}`}
-        />
-        <button onClick={send} disabled={!draft.trim()} aria-label="Send" className="pf-btn pf-btn--primary" style={!draft.trim() ? { opacity: 0.5, cursor: "not-allowed" } : undefined}>
-          <Send size={18} />
-        </button>
-      </div>
-    </section>
+    </div>
   );
 }

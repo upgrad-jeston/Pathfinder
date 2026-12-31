@@ -1,154 +1,149 @@
-// SOT Pathfinders - family portal shell: brand header with active nav + a live
-// "seniors online" pill, page content, and the persistent "Talk to a Senior" dock
-// with its drawer (the PRD's four entry options).
-import { MessageCircle, Video, CalendarClock, Wallet, ShieldCheck, X } from "lucide-react";
-import { useNavigate, useLocation } from "react-router-dom";
+// SOT Pathfinders - portal shell: page content, footer, the "Talk to a senior" drawer, the
+// booking dialog and the top bar with the logo, a talk button and a menu.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, CalendarClock, House, Menu, MessageCircle, Phone, ShieldCheck, Video, Wallet, X } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePathfinders } from "./state.jsx";
-import { Button, Logo } from "./ui.jsx";
+import { isOnline, onlineCount, seniors } from "./data.js";
+import { formatDay, formatTime } from "./slots.js";
+import { Avatar, Figure } from "./Portrait.jsx";
+import { Logo } from "./ui.jsx";
+import { jumpToTop } from "./motion/smooth-scroll.js";
+import { useDialog } from "./motion/use-dialog.js";
+import Footer from "./Footer.jsx";
+import BookingModal from "./BookingModal.jsx";
+import ChatPanel from "./ChatPanel.jsx";
 
-const NAV = [
-  { label: "The program", to: "/pathfinders" },
-  { label: "Browse seniors", to: "/pathfinders/discover" },
-  { label: "Your sessions", to: "/pathfinders/sessions" },
+// Two big choices for right now, two quieter ones below.
+const NOW = [
+  { key: "chat", icon: MessageCircle, title: "Chat now", desc: "Replies in minutes" },
+  { key: "video", icon: Video, title: "Video call", desc: "Parents can join" },
 ];
-
-const DRAWER_OPTIONS = [
-  { key: "chat", icon: MessageCircle, title: "Chat now", desc: "Message a senior who is online. Replies in minutes." },
-  { key: "video", icon: Video, title: "Video call now", desc: "A 30-minute call in your browser. Parents can join." },
-  { key: "book", icon: CalendarClock, title: "Book a call for later", desc: "Pick a senior by state, language and interest." },
-  { key: "fees", icon: Wallet, title: "Fees and admissions", desc: "Talk to the admissions team about fees and scholarships." },
+const LATER = [
+  { key: "book", icon: CalendarClock, title: "Book a call for later" },
+  { key: "fees", icon: Wallet, title: "Fees and admissions" },
 ];
+const ONLINE_FACES = seniors.filter(isOnline).slice(0, 4);
 
 function TalkDrawer() {
-  const { drawerOpen, closeDrawer } = usePathfinders();
+  const { closeDrawer, openChat, sessions } = usePathfinders();
   const navigate = useNavigate();
-  if (!drawerOpen) return null;
+  const ref = useDialog(closeDrawer);
   const handleOption = (key) => {
     closeDrawer();
-    if (key === "chat" || key === "video") navigate("/pathfinders/sessions");
+    // Chat opens with the senior you have a call with, else whoever is online.
+    if (key === "chat") openChat(sessions.find((s) => s.status === "confirmed")?.seniorId ?? ONLINE_FACES[0].id);
+    else if (key === "video") navigate("/pathfinders/sessions");
     else if (key === "book") navigate("/pathfinders/discover");
   };
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Talk to a Senior">
-      <button
-        aria-label="Close"
-        onClick={closeDrawer}
-        className="absolute inset-0 h-full w-full cursor-default"
-        style={{ background: "rgba(26,22,24,0.38)" }}
-      />
-      <aside
-        className="pf-rise relative flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto p-6"
-        style={{ background: "var(--pf-surface)", boxShadow: "var(--pf-shadow)" }}
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold" style={{ color: "var(--pf-ink)" }}>Talk to a Senior</h2>
-          <Button variant="ghost" size="sm" onClick={closeDrawer} aria-label="Close">
-            <X size={18} /> Close
-          </Button>
+    <div className="pf-overlay pf-overlay--talk">
+      <div className="pf-scrim" onClick={closeDrawer} />
+      <div ref={ref} tabIndex={-1} className="pf-talk" role="dialog" aria-modal="true" aria-label="Talk to a senior" data-lenis-prevent>
+        <button className="pf-close" onClick={closeDrawer} aria-label="Close"><X size={20} /></button>
+        <div className="pf-talk-faces">
+          {ONLINE_FACES.map((s) => <Avatar key={s.id} id={s.id} size={46} photo />)}
+          <span className="pf-online"><i /> {onlineCount} online</span>
         </div>
-        <p className="text-sm" style={{ color: "var(--pf-ink-2)" }}>
-          Ask a current SOT student anything about campus life. <strong>5 seniors are online now.</strong>
-        </p>
-        <div className="flex flex-col gap-3">
-          {DRAWER_OPTIONS.map(({ key, icon: Icon, title, desc }) => (
-            <button
-              key={key}
-              className="pf-card pf-card--interactive flex items-start gap-3 p-4 text-left"
-              onClick={() => handleOption(key)}
-            >
-              <span
-                className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: "var(--pf-red-50)", color: "var(--pf-red)" }}
-              >
-                <Icon size={20} />
-              </span>
-              <span>
-                <span className="block font-semibold" style={{ color: "var(--pf-ink)" }}>{title}</span>
-                <span className="block text-sm" style={{ color: "var(--pf-muted)" }}>{desc}</span>
-              </span>
-            </button>
+        <h2>Talk to a senior</h2>
+        <div className="pf-talk-now">
+          {NOW.map(({ key, icon: Icon, title, desc }) => (
+            <button key={key} onClick={() => handleOption(key)}><Icon size={26} /><span><strong>{title}</strong>{desc}</span></button>
           ))}
         </div>
-        <p
-          className="mt-auto flex items-center gap-2 rounded-xl p-3 text-sm font-medium"
-          style={{ background: "var(--pf-red-50)", color: "var(--pf-red-700)" }}
-        >
-          <ShieldCheck size={16} /> Every chat and call is screened by AI Guardian for everyone's safety.
-        </p>
-      </aside>
+        <div className="pf-talk-later">
+          {LATER.map(({ key, icon: Icon, title }) => (
+            <button key={key} onClick={() => handleOption(key)}><Icon size={20} />{title}<ArrowRight size={18} /></button>
+          ))}
+        </div>
+        <p><ShieldCheck size={16} /> Every chat and call is screened by AI Guardian</p>
+      </div>
     </div>
   );
 }
 
-function TalkDock() {
-  const { openDrawer } = usePathfinders();
+/** The menu is three tiles: seniors large, with faces, then home and your calls. A red dot marks the open page. */
+function TopNav() {
+  const { sessions, openDrawer } = usePathfinders();
+  const { key } = useLocation();
+  const [open, setOpen] = useState(false);
+  const toggle = useRef(null);
+  const bar = useRef(null);
+  const [onRed, setOnRed] = useState(false);
+  const close = () => setOpen(false);
+
+  useEffect(close, [key]);
+  // The bar is red while the home page's red hero is behind it, and white everywhere else.
+  useLayoutEffect(() => {
+    const update = () => {
+      const hero = document.querySelector(".pf-hero");
+      setOnRed(Boolean(hero) && hero.getBoundingClientRect().bottom > bar.current.offsetHeight);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [key]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      close();
+      toggle.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const next = sessions.filter((s) => s.status === "confirmed").sort((a, b) => a.at - b.at)[0];
+  const Icon = open ? X : Menu;
+
   return (
-    <button onClick={openDrawer} className="pf-btn pf-btn--primary pf-btn--lg pf-dock" style={{ boxShadow: "var(--pf-shadow-red)" }}>
-      <span className="relative flex h-2.5 w-2.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-70" />
-        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
-      </span>
-      Talk to a Senior
-    </button>
+    <header ref={bar} className={`pf-top${open ? " is-open" : ""}${onRed ? " is-red" : ""}`}>
+      {open && <div className="pf-top-scrim" onClick={close} />}
+      <div className="pf-wrap pf-top-row">
+        <Link to="/pathfinders" className="pf-top-logo" aria-label="SOT Pathfinders home"><Logo /></Link>
+        <button type="button" className="pf-top-talk" onClick={() => { close(); openDrawer(); }} aria-label="Talk to a senior">
+          <i /><span>Talk<b> to a senior</b></span>
+        </button>
+        <button ref={toggle} type="button" className="pf-top-menu" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="pf-menu">
+          <span>{open ? "Close" : "Menu"}</span><Icon size={21} aria-hidden="true" />
+        </button>
+        {open && (
+          <nav id="pf-menu" className="pf-menu" aria-label="Main">
+            <NavLink to="/pathfinders/discover" className="pf-menu-seniors">
+              <strong>Seniors</strong>
+              <span aria-hidden="true">{["rohan", "priya", "karthik"].map((id) => <Figure key={id} id={id} />)}</span>
+            </NavLink>
+            <NavLink to="/pathfinders" end><House size={26} /><strong>Home</strong><small>How it works</small></NavLink>
+            <NavLink to="/pathfinders/sessions"><Phone size={26} /><strong>My calls</strong><small>{next ? `${formatDay(next.at)}, ${formatTime(next.at).replace(" ", "\u00a0")}` : "None booked yet"}</small></NavLink>
+          </nav>
+        )}
+      </div>
+    </header>
   );
 }
 
 export default function PortalLayout({ children }) {
-  const { family, openDrawer } = usePathfinders();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { drawerOpen, activeSenior, chatSeniorId } = usePathfinders();
+  const { key } = useLocation(); // new on every link click, even to the page you are on
+
+  // Every link opens its page at the top, not wherever the last one was scrolled to.
+  useLayoutEffect(jumpToTop, [key]);
+
   return (
-    <div className="pf-grain min-h-screen">
-      <header
-        className="sticky top-0 z-30 border-b backdrop-blur"
-        style={{ borderColor: "var(--pf-line)", background: "rgba(251,247,246,0.82)" }}
-      >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
-          <button onClick={() => navigate("/pathfinders")} aria-label="SOT Pathfinders home" className="rounded-xl">
-            <Logo />
-          </button>
-
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Portal sections">
-            {NAV.map((n) => (
-              <button
-                key={n.to}
-                className="pf-nav-link"
-                aria-current={pathname === n.to ? "page" : undefined}
-                onClick={() => navigate(n.to)}
-              >
-                {n.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-2.5">
-            <span className="hidden sm:inline-flex">
-              <span className="pf-live-pill"><span className="pf-live-dot" /> 5 seniors online</span>
-            </span>
-            {family && (
-              <span className="hidden lg:inline-flex">
-                <span className="pf-chip pf-chip--red">{family.name}</span>
-              </span>
-            )}
-            <span className="hidden sm:inline-flex">
-              <Button variant="primary" size="sm" onClick={openDrawer}>Talk to a Senior</Button>
-            </span>
-          </div>
-        </div>
-      </header>
-
+    <>
+      <TopNav />
       <main>{children}</main>
 
-      <footer
-        className="mt-20 border-t px-5 py-8 text-center text-sm"
-        style={{ borderColor: "var(--pf-line)", color: "var(--pf-muted)" }}
-      >
-        Prototype with sample data. Names, achievements and numbers are illustrative. SOT Pathfinders ·
-        upGrad School of Technology.
-      </footer>
+      <Footer />
 
-      <TalkDock />
-      <TalkDrawer />
-    </div>
+      {drawerOpen && <TalkDrawer />}
+      {chatSeniorId && <ChatPanel />}
+      {activeSenior && <BookingModal key={activeSenior.id} />}
+    </>
   );
 }

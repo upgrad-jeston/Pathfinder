@@ -2,6 +2,8 @@
 // Only PRD-approved, family-visible fields live here: first name, campus, home state,
 // languages, interests, achievements, rating, session counts. Never phone/email/surname.
 
+import { timeAt } from "./slots.js";
+
 export const campuses = [
   { value: "ssahe", label: "Bengaluru (SSAHE)" },
   { value: "adypu", label: "Pune (ADYPU)" },
@@ -19,79 +21,80 @@ export const languages = [
 
 export const interests = ["Full Stack and Cloud", "GenAI and ML", "Quantum Computing"];
 
-// avatarHue drives the initial-avatar colour so the grid stays lively on red/white.
+// Portrait artwork for each senior lives in Portrait.jsx, keyed by id.
 export const seniors = [
   {
     id: "aarav", firstName: "Aarav", campus: "ssahe", year: "1st year",
     homeState: "Bihar", languages: ["Hindi", "English", "Bhojpuri"], interest: "GenAI and ML",
     achievements: ["Won the campus GenAI hackathon", "Built a hostel mess-feedback app"],
     bio: "Came from Patna knowing only basic Python. Ask me about the first-semester jump and hostel life.",
-    rating: 4.8, sessions: 14, openSlots: 19, avatarHue: 4,
+    rating: 4.8, sessions: 14, openSlots: 19,
   },
   {
     id: "sneha", firstName: "Sneha", campus: "ssahe", year: "1st year",
     homeState: "Kerala", languages: ["Malayalam", "English"], interest: "Full Stack and Cloud",
     achievements: ["20+ open-source pull requests", "Led a Hacktoberfest session"],
     bio: "First-gen coder who fell for open source. Happy to talk faculty, clubs and staying consistent.",
-    rating: 4.9, sessions: 19, openSlots: 22, avatarHue: 24,
+    rating: 4.9, sessions: 19, openSlots: 22,
   },
   {
     id: "rohan", firstName: "Rohan", campus: "adypu", year: "1st year",
     homeState: "Maharashtra", languages: ["Marathi", "Hindi", "English"], interest: "Full Stack and Cloud",
     achievements: ["Runner-up, inter-college hackathon", "Interned at a Pune startup"],
     bio: "Local to Pune. Ask me what a normal day, the commute and the food court are actually like.",
-    rating: 4.7, sessions: 16, openSlots: 25, avatarHue: 268,
+    rating: 4.7, sessions: 16, openSlots: 25,
   },
   {
     id: "ananya", firstName: "Ananya", campus: "ssahe", year: "1st year",
     homeState: "Karnataka", languages: ["Kannada", "English"], interest: "GenAI and ML",
     achievements: ["Girls in Tech scholar", "Built a Kannada speech-to-text demo"],
     bio: "Big on women-in-tech. Ask me about safety, the girls' hostel and finding your people.",
-    rating: 4.9, sessions: 11, openSlots: 22, avatarHue: 150,
+    rating: 4.9, sessions: 11, openSlots: 22,
   },
   {
     id: "karthik", firstName: "Karthik", campus: "adypu", year: "1st year",
     homeState: "Tamil Nadu", languages: ["Tamil", "English"], interest: "Quantum Computing",
     achievements: ["Quantum computing club founder"],
     bio: "Founded the quantum club in my first month. Ask me how to start something of your own here.",
-    rating: 4.6, sessions: 8, openSlots: 25, avatarHue: 330,
+    rating: 4.6, sessions: 8, openSlots: 25,
   },
   {
     id: "priya", firstName: "Priya", campus: "adypu", year: "1st year",
     homeState: "West Bengal", languages: ["Bengali", "Hindi", "English"], interest: "GenAI and ML",
     achievements: ["Led orientation for 200 students", "Published a Kaggle notebook with 1k views"],
     bio: "Moved from Kolkata and found my feet fast. Ask me anything about settling in.",
-    rating: 4.8, sessions: 17, openSlots: 24, avatarHue: 210,
+    rating: 4.8, sessions: 17, openSlots: 24,
   },
   {
     id: "meera", firstName: "Meera", campus: "ssahe", year: "1st year",
     homeState: "Telangana", languages: ["Telugu", "Hindi", "English"], interest: "Full Stack and Cloud",
     achievements: ["Built the class timetable bot"],
     bio: "I automate anything I can. Ask me how to balance classes, projects and actual sleep.",
-    rating: 4.5, sessions: 6, openSlots: 23, avatarHue: 48,
+    rating: 4.5, sessions: 6, openSlots: 23,
   },
   {
     id: "arjun", firstName: "Arjun", campus: "adypu", year: "1st year",
     homeState: "Punjab", languages: ["Punjabi", "Hindi", "English"], interest: "Full Stack and Cloud",
     achievements: ["Startup track: building an ed-tech MVP"],
     bio: "On the startup track. Ask me about the builder culture and pitching your ideas.",
-    rating: 4.7, sessions: 12, openSlots: 25, avatarHue: 288,
+    rating: 4.7, sessions: 12, openSlots: 25,
   },
 ];
 
 export const campusLabel = (value) =>
   campuses.find((c) => c.value === value)?.label ?? value;
 
-// Family (parent + incoming student) is signed in via mock OTP; sample identity for the prototype.
-export const sampleFamily = { name: "Riya Sharma", role: "family" };
+/** Mock presence until there is a backend. */
+export const isOnline = (senior) => senior.openSlots >= 20;
+export const onlineCount = seniors.filter(isOnline).length;
 
 export const initialSessions = [
   {
-    id: "s1", seniorId: "aarav", when: "Fri 1, 6:00 pm",
+    id: "s1", seniorId: "aarav", at: timeAt(2, 18),
     topic: "Is the hostel safe and what is the food like?", status: "confirmed",
   },
   {
-    id: "s2", seniorId: "rohan", when: "Sun 27, 6:00 pm",
+    id: "s2", seniorId: "rohan", at: timeAt(-3, 18),
     topic: "What does a normal day look like?", status: "done",
   },
 ];

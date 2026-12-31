@@ -1,327 +1,331 @@
-// SOT Pathfinders - family portal landing, rebuilt to the upGrad house bar.
-// Hero: GSAP SplitText headline + warm MeshGradient atmosphere + pointer-parallax senior
-// cards (the product's "characters"), with a scrubbed exit. Then a curved marquee, a
-// scroll-revealed "how it works" flow, and a cinematic dark AI-Guardian beat. Frontend-only.
+// SOT Pathfinders - landing: a hero with a group photo of bookable seniors, how it works
+// shown as working product scenes, the journey to day one, how AI Guardian keeps chats safe, and common questions.
 import { useRef } from "react";
-import {
-  Search, ShieldCheck, Compass, CalendarClock, Video, HeartHandshake, Star, ArrowRight, Check, Lock, Eye, Link2,
-  GraduationCap, MessageCircle, Users, HelpCircle,
-} from "lucide-react";
+import { ArrowRight, Check, Lock, Eye, Link2, Mic, Video, PhoneOff, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { MeshGradient } from "@paper-design/shaders-react";
-import { gsap, MOTION_OK, SplitText, useGSAP } from "./motion/gsap.js";
-import { Reveal, usePointerParallax } from "./motion/reveal.jsx";
+import { gsap, MOTION_OK, useGSAP } from "./motion/gsap.js";
+import { Reveal } from "./motion/reveal.jsx";
 import { usePathfinders } from "./state.jsx";
-import { seniors, campusLabel } from "./data.js";
-import { Avatar, Button } from "./ui.jsx";
-import Marquee from "./Marquee.jsx";
-
-const JOURNEY = [
-  { icon: Compass, title: "Find a senior", desc: "Filter by campus, home state, language and what they are into." },
-  { icon: CalendarClock, title: "Book around classes", desc: "Pick a 30-minute slot - we only show times outside their timetable." },
-  { icon: Video, title: "Talk, chat or call", desc: "In your browser. Parents can join. AI Guardian screens every word." },
-  { icon: HeartHandshake, title: "Keep a buddy", desc: "Rebook the same senior any time. When you join, they stay your buddy." },
-];
+import { seniors } from "./data.js";
+import { DAYS, formatTime, slotsForDay } from "./slots.js";
+import { Button, Logo, Wave } from "./ui.jsx";
+import { Avatar, Figure, Portrait } from "./Portrait.jsx";
 
 const GUARDS = [
-  { icon: Lock, title: "No contact details", desc: "Phone numbers and emails are blocked - even spelled out or split across messages." },
-  { icon: Eye, title: "Every message screened", desc: "AI Guardian reads each line before it ever reaches a senior." },
-  { icon: Link2, title: "One-time call links", desc: "Calls run in your browser; nothing is ever shared off-platform." },
-];
-
-// "What new students need to know" - the plain-language program explainer.
-const KNOW = [
-  { icon: GraduationCap, title: "Who you'll meet", desc: "Current SOT students — trained and verified — who were new here themselves just last year. Not staff, not a call centre." },
-  { icon: MessageCircle, title: "What you can ask", desc: "Hostel and food, faculty, coding culture, safety, homesickness — the honest stuff, from someone who lived it." },
-  { icon: Users, title: "Parents welcome", desc: "Parents can sit in on any call. Browse by home state and language so the conversation feels familiar." },
-  { icon: ShieldCheck, title: "Free & protected", desc: "It costs nothing to talk. AI Guardian screens every message and no contact details are ever shared." },
+  { icon: Lock, title: "Phone numbers and emails hidden" },
+  { icon: Eye, title: "Every message screened" },
+  { icon: Link2, title: "One-time call links" },
 ];
 
 const FAQ = [
-  { q: "Is it really free?", a: "Yes — talking to a senior costs nothing. Pathfinders is run by the SOT Student Council." },
+  { q: "Is it really free?", a: "Yes. Talking to a senior costs nothing. Pathfinders is run by the SOT Student Council." },
   { q: "Who sees my details?", a: "Seniors only ever see a first name, a city and your question. No phone numbers or emails cross the platform." },
   { q: "What if I don't know what to ask?", a: "Just say hello. Seniors are used to first-time nerves and will walk you through campus life." },
 ];
 
-const FRONT = seniors.find((s) => s.id === "sneha") ?? seniors[0];
-const BACK = seniors.find((s) => s.id === "aarav") ?? seniors[1];
-const STACK = seniors.slice(0, 5);
+const LEAF = <svg viewBox="0 0 40 40"><path d="M2 2C26 2 38 14 38 38C14 38 2 26 2 2Z" fill="currentColor" /></svg>;
+const SPARK = <svg viewBox="0 0 40 40"><path d="M20 1C22 14 26 18 39 20C26 22 22 26 20 39C18 26 14 22 1 20C14 18 18 14 20 1Z" fill="currentColor" /></svg>;
+const WAVE = <svg viewBox="0 0 90 24"><path d="M4 16C12 2 20 2 28 12S44 22 52 12S68 2 86 14" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg>;
+const DOODLES = [["leaf", LEAF], ["spark", SPARK], ["spark2", SPARK], ["wave", WAVE]];
 
-const prefersReduced =
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+// The group photo: two at the back in dark clothes, five in front in light ones, so every face
+// is clear. Places are set in pathfinders.css (.pf-group). `cloth` is [colour, shade].
+const DARK = ["#5c0f1a", "#450a13"];
+const GROUP = [
+  { id: "karthik", cloth: DARK }, { id: "aarav", cloth: DARK },
+  { id: "meera", cloth: ["#ffc4c8", "#eba6ad"] }, { id: "ananya" },
+  { id: "rohan", arm: -1, cloth: ["#a9cff2", "#84b3de"] }, { id: "arjun", arm: 1, cloth: ["#a9cff2", "#84b3de"] },
+  { id: "sneha", cloth: ["#fff4e0", "#f0dcb8"] },
+];
 
-function HeroSeniorCard({ senior, variant, depth, onClick }) {
+function Hero() {
+  const { openSenior } = usePathfinders();
+  const navigate = useNavigate();
+  const root = useRef(null);
+
+  useGSAP(
+    () => {
+      gsap.matchMedia().add(MOTION_OK, () => {
+        gsap.from("[data-copy] > *", { y: 28, autoAlpha: 0, duration: 0.9, stagger: 0.08, ease: "power3.out" });
+        gsap.from("[data-person]", { yPercent: 70, autoAlpha: 0, duration: 0.9, stagger: 0.07, ease: "back.out(1.3)", delay: 0.2, clearProps: "transform" });
+        gsap.from("[data-doodle]", { scale: 0, autoAlpha: 0, duration: 0.6, stagger: 0.07, ease: "back.out(2)", delay: 0.8, clearProps: "transform" });
+      });
+    },
+    { scope: root },
+  );
+
   return (
-    <div
-      data-float
-      data-float-side={variant}
-      data-depth={depth}
-      className={`pf-hero-card pf-hero-card--${variant}`}
-      onClick={onClick}
-    >
-      <div className="flex items-center gap-3">
-        <span className="relative inline-flex">
-          <Avatar name={senior.firstName} hue={senior.avatarHue} size={46} />
-          <span className="pf-online-dot" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold" style={{ color: "var(--pf-ink)" }}>{senior.firstName}</span>
-            <span className="inline-flex items-center gap-0.5 text-sm font-semibold" style={{ color: "var(--pf-ink)" }}>
-              <Star size={13} fill="var(--pf-red)" stroke="var(--pf-red)" /> {senior.rating.toFixed(1)}
-            </span>
-          </div>
-          <p className="truncate text-xs" style={{ color: "var(--pf-muted)" }}>
-            {campusLabel(senior.campus)} · {senior.year}
+    <section ref={root} className="pf-hero">
+      <div className="pf-wrap pf-hero-copy" data-copy>
+        <h1>Talk to a senior who was in your shoes last year.</h1>
+        <div>
+          <p>
+            Real SOT students, trained and verified, guide new students and parents through hostel, food,
+            faculty and coding culture. <span>Pick a person, pick a time, and talk.</span>
           </p>
+          <div className="pf-actions">
+            <Button size="lg" variant="white" onClick={() => navigate("/pathfinders/discover")}>Browse seniors <ArrowRight size={19} /></Button>
+            <Button variant="clear" size="lg" onClick={() => document.getElementById("how")?.scrollIntoView({ behavior: "smooth" })}>How it works</Button>
+          </div>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {senior.languages.slice(0, 2).map((l) => (
-          <span key={l} className="pf-chip">{l}</span>
-        ))}
-        <span className="pf-chip pf-chip--red">{senior.interest}</span>
+
+      <div className="pf-scatter">
+        <b data-doodle className="pf-say" aria-hidden="true">Ask me anything!</b>
+        {DOODLES.map(([name, shape]) => <i key={name} data-doodle className={`pf-doodle-${name}`} aria-hidden="true">{shape}</i>)}
       </div>
-      <p className="mt-3 text-xs" style={{ color: "var(--pf-ink-2)" }}>“{senior.achievements[0]}”</p>
-      <div className="mt-3.5 flex items-center justify-between">
-        <span className="text-xs" style={{ color: "var(--pf-muted)" }}>{senior.openSlots} open slots</span>
-        <span className="pf-btn pf-btn--primary pf-btn--sm">Book a call</span>
+      <div className="pf-group" role="group" aria-label="Seniors you can book">
+        {GROUP.map(({ id, ...look }) => {
+          const senior = seniors.find((s) => s.id === id);
+          return (
+            <button key={id} data-person className={`pf-group-${id}`} onClick={() => openSenior(id)} aria-label={`Book ${senior.firstName} from ${senior.homeState}`}>
+              <Figure id={id} {...look} />
+            </button>
+          );
+        })}
+      </div>
+      <Wave />
+    </section>
+  );
+}
+
+function FindScene() {
+  return (
+    <div className="pf-scene pf-scene--find" aria-hidden="true">
+      <div className="pf-scene-chips"><span>Malayalam <Check size={14} /></span><span>Bengaluru <Check size={14} /></span></div>
+      <div className="pf-scene-people">{["ananya", "sneha", "meera"].map((id) => <Portrait key={id} id={id} className={id === "sneha" ? "on" : ""} />)}</div>
+    </div>
+  );
+}
+
+function BookScene() {
+  const slots = slotsForDay("sneha", DAYS[1]);
+  const pick = slots.find((s) => s.free);
+  return (
+    <div className="pf-scene" aria-hidden="true">
+      <div className="pf-ticketlet">
+        <p><Avatar id="sneha" size={46} online /><span><strong>Sneha</strong><small>Tomorrow evening</small></span></p>
+        <div>{slots.slice(0, 6).map((s) => <span key={s.at} className={s === pick ? "on" : s.free ? "" : "off"}>{formatTime(s.at)}</span>)}</div>
       </div>
     </div>
   );
 }
 
-export default function Landing() {
-  const { openDrawer } = usePathfinders();
-  const navigate = useNavigate();
-  const goDiscover = () => navigate("/pathfinders/discover");
-  const heroRef = useRef(null);
+function CallScene() {
+  return (
+    <div className="pf-scene pf-scene--call" aria-hidden="true">
+      <Portrait id="priya" /><Portrait id="karthik" />
+      <div><span><Mic size={18} /></span><span><Video size={18} /></span><span className="end"><PhoneOff size={18} /></span></div>
+    </div>
+  );
+}
 
+function BuddyScene() {
+  return (
+    <div className="pf-scene pf-scene--buddy" aria-hidden="true">
+      <Portrait id="rohan" />
+      <div><p className="me">Reached the hostel!</p><p>Meet me at the gate. I'll walk you over.</p></div>
+    </div>
+  );
+}
+
+const STEPS = [
+  { scene: FindScene, title: "Find your match", desc: "By home state, language or campus." },
+  { scene: BookScene, title: "Pick a time", desc: "30 minutes, whenever they're free." },
+  { scene: CallScene, title: "Talk face to face", desc: "In your browser. Parents can join." },
+  { scene: BuddyScene, title: "Keep a buddy", desc: "Your senior stays with you after you join." },
+];
+
+function Steps() {
+  const root = useRef(null);
   useGSAP(
     () => {
-      gsap.matchMedia().add(MOTION_OK, () => {
-        const split = SplitText.create("[data-headline]", { type: "chars,words", mask: "words", wordsClass: "pf-word" });
-        gsap.set("[data-intro]", { visibility: "visible" });
-
-        const intro = gsap.timeline({ defaults: { ease: "power4.out" } });
-        intro
-          .from(split.chars, { yPercent: 118, duration: 1.05, stagger: 0.02 })
-          .from("[data-copy] > *", { y: 24, autoAlpha: 0, duration: 0.85, stagger: 0.08 }, 0.55)
-          .from("[data-float]", { scale: 0.72, autoAlpha: 0, duration: 0.85, stagger: 0.12, ease: "back.out(1.7)" }, 0.75);
-
-        // Scrubbed exit: the headline sinks, the cards drift apart, the atmosphere lifts.
-        gsap
-          .timeline({ scrollTrigger: { trigger: heroRef.current, start: "top top", end: "bottom top", scrub: true }, defaults: { ease: "none" } })
-          .to("[data-headline-wrap]", { yPercent: 26 }, 0)
-          .to("[data-float-side='back']", { yPercent: -16 }, 0)
-          .to("[data-float-side='front']", { yPercent: 14 }, 0)
-          .to("[data-mesh]", { yPercent: 12, autoAlpha: 0.35 }, 0);
-
-        return () => split.revert();
+      // As each card slides over the pile, the ones beneath step back a little.
+      gsap.matchMedia().add(`${MOTION_OK} and (min-height: 581px)`, () => {
+        const items = gsap.utils.toArray("li", root.current);
+        items.slice(0, -1).forEach((item, i) => {
+          gsap.to(item.firstElementChild, {
+            scale: 1 - (items.length - 1 - i) * 0.025,
+            ease: "none",
+            scrollTrigger: { trigger: items[i + 1], start: "top 85%", end: "top 15%", scrub: true },
+          });
+        });
       });
     },
-    { scope: heroRef },
+    { scope: root },
   );
-
-  usePointerParallax(heroRef);
-
   return (
-    <div>
-      {/* ---------- Hero ---------- */}
-      <section ref={heroRef} className="pf-hero relative isolate overflow-hidden">
-        <div data-mesh aria-hidden className="pf-mesh">
-          <MeshGradient
-            className="h-full w-full"
-            colors={["#fff6f3", "#ffd9cf", "#ffb3a8", "#e31e24", "#ffe4c4"]}
-            distortion={0.8}
-            swirl={0.6}
-            speed={prefersReduced ? 0 : 0.3}
-          />
+    <section id="how" ref={root} className="pf-section pf-how">
+      <div className="pf-wrap">
+        <h2>From unsure to welcomed, in four steps</h2>
+        <ol className="pf-steps">
+          {STEPS.map(({ scene: Scene, title, desc }, i) => (
+            <li key={title} style={{ "--i": i }}>
+              <div className="pf-step">
+                <div className="pf-step-copy"><span aria-hidden="true">{i + 1}</span><div><h3>{title}</h3><p>{desc}</p></div></div>
+                <Scene />
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+// The road to day one. Every stop sits on the road at [x, y] of the wide and tall drawings.
+const JOURNEY = [
+  {
+    title: "You get in", desc: "New city, new hostel, new everything.", wide: [330, 170], tall: [90, 100],
+    art: <span className="pf-letter"><Logo /><strong>You're in!</strong><i /><i /><i /></span>,
+  },
+  {
+    title: "You ask a senior", desc: "They made the same leap last year.", wide: [930, 620], tall: [270, 410],
+    art: <><Portrait id="sneha" /><span className="pf-stop-note">Ask me anything</span></>,
+  },
+  {
+    title: "Your parents join", desc: "They hear the honest answers too.", wide: [290, 960], tall: [90, 700],
+    art: <><Portrait id="karthik" /><span className="pf-stop-note"><Video size={16} /> Mom joined</span></>,
+  },
+  {
+    title: "Day one", desc: "You already know someone here.", wide: [900, 1330], tall: [270, 1000],
+    art: <><Portrait id="rohan" /><span className="pf-stop-note">You made it!</span></>,
+  },
+];
+
+// One leg per stop: leg n ends at stop n, and starts where the previous leg ended.
+const ROADS = {
+  wide: {
+    size: [1200, 1460], start: [-160, 70],
+    legs: [
+      "C40 20 330 0 330 170",
+      "C330 320 480 380 640 370 C800 360 800 520 700 520 C610 520 620 390 760 390 C880 390 930 470 930 620",
+      "C930 800 760 805 560 790 C380 777 290 830 290 960",
+      "C290 1130 470 1155 620 1130 C800 1100 900 1130 900 1330",
+    ],
+  },
+  tall: {
+    size: [360, 1090], start: [-40, 16],
+    legs: [
+      "C40 6 90 30 90 100",
+      "C90 220 130 250 200 245 C270 240 270 320 215 320 C165 320 170 255 240 258 C268 259 270 310 270 410",
+      "C270 560 90 540 90 700",
+      "C90 850 270 830 270 1000",
+    ],
+  },
+};
+const ROAD_UNITS = 5000; // GSAP rounds dash offsets to whole px, so the drawn length needs fine units
+const roadPath = ({ start, legs }, count = legs.length) => `M${start} ${legs.slice(0, count).join(" ")}`;
+
+function Road({ kind }) {
+  const road = ROADS[kind];
+  const d = roadPath(road);
+  return (
+    <svg className={`pf-road is-${kind}`} viewBox={`0 0 ${road.size.join(" ")}`} aria-hidden="true">
+      <path d={d} />
+      <path d={d} className="pf-road-drawn" pathLength={ROAD_UNITS} />
+    </svg>
+  );
+}
+
+/** Draws the road so its tip keeps pace with the scroll, popping each stop in as it arrives. */
+function driveRoad(root, kind) {
+  const road = ROADS[kind];
+  const drawn = root.querySelector(`.is-${kind} .pf-road-drawn`);
+  const probe = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  const lengthTo = (count) => {
+    probe.setAttribute("d", roadPath(road, count));
+    return probe.getTotalLength();
+  };
+  const total = lengthTo(road.legs.length);
+  const tl = gsap.timeline({
+    defaults: { ease: "none" },
+    scrollTrigger: { trigger: root.querySelector(".pf-journey"), start: "top 72%", end: "bottom 72%", scrub: 0.5 },
+  });
+  tl.set(drawn, { strokeDasharray: `${ROAD_UNITS} ${ROAD_UNITS * 1.1}`, strokeDashoffset: ROAD_UNITS }, 0);
+  let at = 0;
+  root.querySelectorAll(".pf-journey li").forEach((stop, i) => {
+    const y = JOURNEY[i][kind][1];
+    tl.to(drawn, { strokeDashoffset: ROAD_UNITS * (1 - lengthTo(i + 1) / total), duration: y - at }, at);
+    const pop = road.size[1] * 0.07;
+    tl.from(stop.querySelector(".pf-stop"), { scale: 0.5, autoAlpha: 0, duration: pop, ease: "back.out(1.6)" }, Math.max(0, y - pop));
+    tl.from(stop.querySelector("h3").parentNode, { y: 26, autoAlpha: 0, duration: pop, ease: "power2.out" }, Math.max(0, y - pop * 0.7));
+    at = y;
+  });
+  tl.set({}, {}, road.size[1]);
+}
+
+function Journey() {
+  const root = useRef(null);
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(`${MOTION_OK} and (min-width: 761px)`, () => driveRoad(root.current, "wide"));
+      mm.add(`${MOTION_OK} and (max-width: 760px)`, () => driveRoad(root.current, "tall"));
+    },
+    { scope: root },
+  );
+  const place = (kind, [x, y]) => ({ [`--${kind}-x`]: `${(x / ROADS[kind].size[0]) * 100}%`, [`--${kind}-y`]: `${(y / ROADS[kind].size[1]) * 100}%` });
+  return (
+    <section ref={root} className="pf-section pf-about">
+      <div className="pf-wrap">
+        <h2>Your journey to day one</h2>
+        <div className="pf-journey">
+          <Road kind="wide" />
+          <Road kind="tall" />
+          <ol>
+            {JOURNEY.map(({ title, desc, art, wide, tall }) => (
+              <li key={title} style={{ ...place("wide", wide), ...place("tall", tall) }}>
+                <div className="pf-stop-at" aria-hidden="true"><div className="pf-stop">{art}</div></div>
+                <div className="pf-stop-text"><div><h3>{title}</h3><p>{desc}</p></div></div>
+              </li>
+            ))}
+          </ol>
         </div>
-        <div className="pf-grain" aria-hidden />
+      </div>
+    </section>
+  );
+}
 
-        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-5 pb-24 pt-16 md:grid-cols-[1.06fr_0.94fr] md:pt-24">
-          <div>
-            <span data-intro className="pf-kicker">
-              <span className="pf-live-dot" /> 5 seniors online now · AI-screened &amp; safe
-            </span>
+export default function Landing() {
+  return (
+    <>
+      <Hero />
 
-            <div data-headline-wrap className="mt-5">
-              <h1 data-headline data-intro className="pf-display pf-hero-title" style={{ color: "var(--pf-ink)" }}>
-                Talk to a senior who was <span className="pf-serif" style={{ color: "var(--pf-red)" }}>in your shoes</span> last year.
-              </h1>
-            </div>
+      <Steps />
 
-            <div data-copy className="mt-6 max-w-xl">
-              <p className="text-lg" style={{ color: "var(--pf-ink-2)" }}>
-                Real SOT students - trained and verified - guide incoming students and parents through hostel,
-                food, faculty and coding culture. One honest chat or call at a time.
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Button variant="primary" size="lg" onClick={openDrawer}>
-                  Talk to a Senior <ArrowRight size={18} />
-                </Button>
-                <Button variant="outline" size="lg" onClick={goDiscover}>
-                  <Search size={18} /> Browse seniors
-                </Button>
-              </div>
-              <div className="mt-8 flex items-center gap-4">
-                <div className="flex items-center">
-                  {STACK.map((s, i) => (
-                    <span
-                      key={s.id}
-                      className="inline-flex rounded-full"
-                      style={{ marginLeft: i === 0 ? 0 : -12, boxShadow: "0 0 0 2.5px var(--pf-surface)", zIndex: STACK.length - i }}
-                    >
-                      <Avatar name={s.firstName} hue={s.avatarHue} size={36} />
-                    </span>
-                  ))}
-                </div>
-                <p className="text-sm leading-tight" style={{ color: "var(--pf-ink-2)" }}>
-                  <strong style={{ color: "var(--pf-ink)" }}>120 trained seniors</strong>
-                  <br />across 2 campuses · 4.8★ average
-                </p>
-              </div>
-              <p className="mt-6 inline-flex items-center gap-2 text-sm font-medium" style={{ color: "var(--pf-red-700)" }}>
-                <ShieldCheck size={16} /> No phone numbers or emails ever cross the platform.
-              </p>
-            </div>
+      <Journey />
+
+      <section className="pf-section pf-guardian">
+        <Reveal className="pf-wrap">
+          <div className="pf-guardian-copy">
+            <h2 data-reveal>Your family's details stay yours</h2>
+            <p data-reveal>Seniors only see a first name, a city and your question.</p>
+            <ul>
+              {GUARDS.map(({ icon: Icon, title }) => (
+                <li key={title} data-reveal><Icon size={21} />{title}</li>
+              ))}
+            </ul>
           </div>
-
-          {/* Collage */}
-          <div className="pf-stage hidden md:block">
-            <div className="pf-stage-glow" data-depth="10" />
-            <HeroSeniorCard senior={BACK} variant="back" depth={30} />
-            <HeroSeniorCard senior={FRONT} variant="front" depth={48} onClick={goDiscover} />
-            <span data-float data-float-side="back" data-depth="62" className="pf-float pf-float--pill">
-              <span className="pf-live-dot" /> 5 seniors online now
-            </span>
-            <span data-float data-float-side="front" data-depth="72" className="pf-float pf-float--toast">
-              <Check size={15} /> Booked · Today 6:00 pm
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- Curved marquee ---------- */}
-      <Marquee />
-
-      {/* ---------- About: what new students need to know ---------- */}
-      <section id="program" className="scroll-mt-24">
-        <Reveal className="mx-auto max-w-6xl px-5 py-16 md:py-24">
-          <div className="grid gap-10 md:grid-cols-[0.92fr_1.08fr] md:gap-14">
-            <div className="md:sticky md:top-24 md:self-start">
-              <p data-reveal className="pf-eyebrow">New here? Start here</p>
-              <h2 data-reveal className="pf-display mt-3 text-4xl" style={{ color: "var(--pf-ink)" }}>
-                What SOT Pathfinders <span className="pf-serif" style={{ color: "var(--pf-red)" }}>actually is.</span>
-              </h2>
-              <p data-reveal className="mt-5 text-lg" style={{ color: "var(--pf-ink-2)" }}>
-                Starting college is a leap — new city, new hostel, new everything. Pathfinders connects incoming
-                students and parents with current SOT students who made that exact leap last year.
-              </p>
-              <p data-reveal className="mt-4" style={{ color: "var(--pf-ink-2)" }}>
-                No brochures, no sales pitch — just honest answers from someone who's been there. Browse, book a
-                30-minute chat or call, and get the real picture before day one.
-              </p>
-              <div data-reveal className="mt-7">
-                <Button variant="primary" size="lg" onClick={goDiscover}>
-                  <Search size={18} /> Browse seniors
-                </Button>
-              </div>
-            </div>
-
-            <div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {KNOW.map(({ icon: Icon, title, desc }) => (
-                  <div data-reveal key={title} className="pf-card p-5">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: "var(--pf-red-50)", color: "var(--pf-red)" }}>
-                      <Icon size={19} />
-                    </span>
-                    <h3 className="mt-3 font-bold" style={{ color: "var(--pf-ink)" }}>{title}</h3>
-                    <p className="mt-1.5 text-sm" style={{ color: "var(--pf-muted)" }}>{desc}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div data-reveal className="pf-card mt-4 p-6">
-                <p className="pf-eyebrow">Good to know</p>
-                <dl className="mt-3">
-                  {FAQ.map(({ q, a }, i) => (
-                    <div key={q} className={i === 0 ? "pb-3" : "border-t py-3 last:pb-0"} style={i === 0 ? undefined : { borderColor: "var(--pf-line)" }}>
-                      <dt className="flex items-start gap-2 font-semibold" style={{ color: "var(--pf-ink)" }}>
-                        <HelpCircle size={16} style={{ color: "var(--pf-red)", marginTop: 3, flexShrink: 0 }} /> {q}
-                      </dt>
-                      <dd className="mt-1 pl-6 text-sm" style={{ color: "var(--pf-ink-2)" }}>{a}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </div>
+          <div className="pf-guard-demo" data-reveal role="img" aria-label="Example chat where AI Guardian hides a phone number before a senior sees it">
+            <div className="pf-guard-demo-top"><Avatar id="ananya" size={42} online /><strong>Ananya</strong><span><ShieldCheck size={16} /> Guardian on</span></div>
+            <p className="them">Ask me about hostel life.</p>
+            <p className="me">My number is <i>98765 43210</i></p>
+            <p className="alert"><ShieldAlert size={17} /> Hidden by AI Guardian</p>
           </div>
         </Reveal>
       </section>
 
-      {/* ---------- How it works ---------- */}
-      <section className="pf-band">
-        <Reveal className="mx-auto max-w-6xl px-5 py-16 md:py-20">
-          <div className="mb-12 max-w-xl">
-            <p data-reveal className="pf-eyebrow">How it works</p>
-            <h2 data-reveal className="pf-display mt-3 text-4xl" style={{ color: "var(--pf-ink)" }}>
-              From unsure to welcomed, in four steps.
-            </h2>
-          </div>
-          <div className="pf-steps">
-            {JOURNEY.map(({ icon: Icon, title, desc }, i) => (
-              <div data-reveal key={title}>
-                <div className="pf-step-num pf-display">{i + 1}</div>
-                <div className="mt-4 flex items-center gap-2">
-                  <Icon size={17} style={{ color: "var(--pf-red)" }} />
-                  <h3 className="font-bold" style={{ color: "var(--pf-ink)" }}>{title}</h3>
-                </div>
-                <p className="mt-1.5 text-sm" style={{ color: "var(--pf-muted)" }}>{desc}</p>
-              </div>
+      <section className="pf-section">
+        <Reveal className="pf-wrap pf-faq">
+          <h2 data-reveal>Good to know</h2>
+          <div data-reveal>
+            {FAQ.map(({ q, a }, i) => (
+              <details key={q} open={i === 0}><summary>{q}<Plus size={22} /></summary><p>{a}</p></details>
             ))}
           </div>
         </Reveal>
       </section>
-
-      {/* ---------- Cinematic AI-Guardian beat ---------- */}
-      <section className="pf-dark">
-        <div className="pf-dark-glow" aria-hidden />
-        <div className="pf-grain" aria-hidden />
-        <Reveal className="relative z-10 mx-auto max-w-5xl px-5 py-24 text-center md:py-32">
-          <span data-reveal className="inline-flex items-center gap-2 text-sm font-semibold tracking-[0.15em]" style={{ color: "#ff9ea1" }}>
-            <ShieldCheck size={16} /> AI GUARDIAN
-          </span>
-          <h2
-            data-reveal
-            className="pf-display mx-auto mt-5 max-w-3xl"
-            style={{ color: "#fff", fontSize: "clamp(2.2rem, 1.5rem + 2.6vw, 3.9rem)", lineHeight: 0.98 }}
-          >
-            Your family's details stay <span className="pf-serif" style={{ color: "#ff5a60" }}>yours.</span>
-          </h2>
-          <p data-reveal className="mx-auto mt-5 max-w-2xl text-lg" style={{ color: "rgba(255,255,255,0.72)" }}>
-            Seniors only ever see a first name, a city and a question. Every call runs on a one-time link, and
-            nothing a parent shares ever leaves the platform.
-          </p>
-          <div data-reveal className="mt-9 flex justify-center">
-            <Button variant="primary" size="lg" onClick={openDrawer}>
-              Talk to a Senior <ArrowRight size={18} />
-            </Button>
-          </div>
-          <div className="mx-auto mt-14 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
-            {GUARDS.map(({ icon: Icon, title, desc }) => (
-              <div data-reveal key={title} className="pf-guard-card">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full" style={{ background: "rgba(227,30,36,0.18)", color: "#ff9ea1" }}>
-                  <Icon size={17} />
-                </span>
-                <h3 className="mt-3 font-bold" style={{ color: "#fff" }}>{title}</h3>
-                <p className="mt-1.5 text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>{desc}</p>
-              </div>
-            ))}
-          </div>
-        </Reveal>
-      </section>
-    </div>
+    </>
   );
 }

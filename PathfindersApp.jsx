@@ -1,7 +1,6 @@
 // SOT Pathfinders - public family portal entry (student + parent side, frontend-only).
 // Mounted at /pathfinders in App.jsx, outside the LMS auth shells. Backend wiring comes later.
 import { Routes, Route, Navigate } from "react-router-dom";
-import { MotionConfig } from "framer-motion";
 import "./pathfinders.css";
 import { useSmoothScroll } from "./motion/smooth-scroll.js";
 import { PathfindersProvider } from "./state.jsx";
@@ -13,9 +12,8 @@ import Sessions from "./Sessions.jsx";
 export default function PathfindersApp() {
   useSmoothScroll();
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="pf-root">
-        <PathfindersProvider>
+    <div className="pf-root">
+      <PathfindersProvider>
         <PortalLayout>
           <Routes>
             <Route index element={<Landing />} />
@@ -25,7 +23,6 @@ export default function PathfindersApp() {
           </Routes>
         </PortalLayout>
       </PathfindersProvider>
-      </div>
-    </MotionConfig>
+    </div>
   );
 }
